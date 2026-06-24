@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OmniRead // AI PDF Summarizer & Study Assistant</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="header-logo">
+      <div class="logo-icon">
+        <i data-lucide="sparkles"></i>
+      </div>
+      <span class="logo-text">OmniRead<span class="logo-dot">.ai</span></span>
+    </div>
+    
+    <div class="header-actions">
+      <!-- API Key Status Badge -->
+      <button class="btn btn-icon-text text-sm secondary" id="btn-api-settings" title="Configure Gemini API Key">
+        <i data-lucide="key-round"></i>
+        <span class="badge-text" id="api-status-badge">Demo Mode</span>
+      </button>
+      
+      <!-- Theme Switcher -->
+      <button class="btn btn-icon secondary" id="theme-toggle" title="Toggle Light/Dark Mode">
+        <i data-lucide="sun" class="icon-sun"></i>
+        <i data-lucide="moon" class="icon-moon"></i>
+      </button>
+      
+      <!-- Reset/New Upload (Visible in Workspace) -->
+      <button class="btn secondary hidden" id="btn-new-document">
+        <i data-lucide="file-up"></i>
+        <span>New Document</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-container">
+    
+    <!-- LANDING STATE -->
+    <section id="state-landing" class="view-state active">
+      <div class="hero-section">
+        <h1 class="hero-title">Summarize, Search, & Master Any PDF with AI</h1>
+        <p class="hero-subtitle">Upload research papers, lecture notes, or corporate reports. Instantly extract key takeaways, read chapter summaries, and converse with an AI Study Assistant trained on your document.</p>
+      </div>
+
+      <div class="landing-grid">
+        <!-- Upload Zone Card -->
+        <div class="card upload-card">
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="file-input" accept="application/pdf" hidden>
+            <div class="dropzone-content">
+              <div class="upload-icon-wrapper">
+                <i data-lucide="upload-cloud" class="upload-icon"></i>
+              </div>
+              <h3>Drag & Drop your PDF here</h3>
+              <p class="text-secondary text-sm">or click to browse your files</p>
+              <span class="file-limits">Supports documents up to 50MB</span>
+            </div>
+          </div>
+          
+          <div class="or-separator">
+            <span>or</span>
+          </div>
+
+          <div class="demo-trigger-wrapper">
+            <button class="btn primary w-full" id="btn-demo-pdf">
+              <i data-lucide="book-open"></i>
+              <span>Try with a Sample PDF (Quick Demo)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- API Configuration Card -->
+        <div class="card settings-card">
+          <div class="card-header">
+            <div class="card-header-icon">
+              <i data-lucide="shield-check"></i>
+            </div>
+            <h3>Gemini AI Configuration</h3>
+          </div>
+          <div class="card-body">
+            <p class="text-secondary text-sm mb-4">
+              To unlock full AI capabilities, enter your Google Gemini API Key. Your key is stored strictly on your local browser and is never sent to any third party.
+            </p>
+            
+            <div class="form-group">
+              <label for="api-key-input">Gemini API Key</label>
+              <div class="input-wrapper">
+                <input type="password" id="api-key-input" placeholder="AIzaSy...">
+                <button class="btn btn-icon input-action-btn" id="toggle-key-visibility" type="button">
+                  <i data-lucide="eye" class="icon-eye"></i>
+                  <i data-lucide="eye-off" class="icon-eye-off hidden"></i>
+                </button>
+              </div>
+            </div>
+            
+            <div class="btn-group">
+              <button class="btn secondary" id="btn-save-key">Save API Key</button>
+              <button class="btn text-link text-xs" id="btn-clear-key">Clear Key</button>
+            </div>
+            
+            <div class="api-help-links mt-4">
+              <a href="https://aistudio.google.com/" target="_blank" class="text-link text-sm flex items-center gap-1">
+                Get a free Gemini API Key <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKSPACE STATE -->
+    <section id="state-workspace" class="view-state hidden">
+      <div class="workspace-grid">
+        
+        <!-- LEFT PANEL: PDF Viewer & Search -->
+        <div class="workspace-panel left-panel">
+          <div class="panel-header">
+            <div class="doc-info">
+              <i data-lucide="file-text" class="text-primary"></i>
+              <div>
+                <h4 id="doc-title" class="doc-title-text">document-name.pdf</h4>
+                <p id="doc-meta" class="doc-meta-text">12 Pages // 2.4 MB</p>
+              </div>
+            </div>
+            
+            <!-- Quick search triggers -->
+            <div class="panel-header-actions">
+              <button class="btn btn-icon secondary text-sm" id="btn-toggle-search" title="Search PDF Content">
+                <i data-lucide="search"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- PDF Search Bar (Collapsible) -->
+          <div class="search-bar-container hidden" id="search-bar-container">
+            <div class="search-input-wrapper">
+              <i data-lucide="search" class="search-input-icon"></i>
+              <input type="text" id="pdf-search-input" placeholder="Search keywords in PDF...">
+              <button class="btn btn-icon text-xs text-secondary" id="btn-clear-search">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <div class="search-navigation">
+              <span class="search-results-count" id="search-results-count">0 matches</span>
+              <div class="btn-group">
+                <button class="btn btn-icon secondary text-xs" id="btn-prev-search" disabled>
+                  <i data-lucide="chevron-up"></i>
+                </button>
+                <button class="btn btn-icon secondary text-xs" id="btn-next-search" disabled>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PDF Content View (Text Extraction Reader) -->
+          <div class="pdf-reader-body">
+            <!-- Sidebar with page thumbnails/list -->
+            <div class="pdf-pages-sidebar" id="pdf-pages-sidebar">
+              <!-- Dynamically populated with page list buttons -->
+            </div>
+
+            <!-- Page Reader Area -->
+            <div class="pdf-page-viewer">
+              <div class="viewer-controls">
+                <button class="btn btn-icon secondary" id="btn-prev-page">
+                  <i data-lucide="arrow-left"></i>
+                </button>
+                <span class="page-indicator">Page <span id="current-page-num">1</span> of <span id="total-pages-num">1</span></span>
+                <button class="btn btn-icon secondary" id="btn-next-page">
+                  <i data-lucide="arrow-right"></i>
+                </button>
+              </div>
+              
+              <div class="viewer-content-card card">
+                <div class="viewer-text-content" id="viewer-text-content">
+                  <!-- Extracted page text goes here -->
+                  <p class="text-secondary select-none">Extracting document text...</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: AI Summarizer & Chat Hub -->
+        <div class="workspace-panel right-panel">
+          
+          <!-- Workspace Tab Navigation -->
+          <nav class="workspace-tabs">
+            <button class="tab-link active" data-tab="tab-summary">
+              <i data-lucide="file-digit"></i>
+              <span>Summary</span>
+            </button>
+            <button class="tab-link" data-tab="tab-chat">
+              <i data-lucide="message-square-text"></i>
+              <span>Study Chat</span>
+            </button>
+            <button class="tab-link" data-tab="tab-export">
+              <i data-lucide="download"></i>
+              <span>Export</span>
+            </button>
+          </nav>
+
+          <!-- Tab Content Cards -->
+          <div class="tab-content-container">
+            
+            <!-- SUMMARY TAB -->
+            <div class="tab-pane active" id="tab-summary">
+              <div class="summary-actions-header">
+                <span class="text-secondary text-sm">Generated by Gemini AI</span>
+                <button class="btn secondary text-xs" id="btn-regenerate-summary">
+                  <i data-lucide="refresh-cw"></i>
+                  <span>Regenerate</span>
+                </button>
+              </div>
+              
+              <div class="summary-scroll-area">
+                <!-- Overall Summary Card -->
+                <div class="card summary-section-card">
+                  <div class="section-card-header">
+                    <i data-lucide="sparkles" class="text-indigo-400"></i>
+                    <h3>Executive Summary</h3>
+                  </div>
+                  <div class="section-card-body rich-text" id="overall-summary-content">
+                    <div class="skeleton-loader">
+                      <div class="skeleton-line w-full"></div>
+                      <div class="skeleton-line w-11/12"></div>
+                      <div class="skeleton-line w-4/5"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Key Takeaways Card -->
+                <div class="card summary-section-card">
+                  <div class="section-card-header">
+                    <i data-lucide="pin" class="text-violet-400"></i>
+                    <h3>Key Takeaways & Points</h3>
+                  </div>
+                  <div class="section-card-body rich-text" id="key-points-content">
+                    <div class="skeleton-loader">
+                      <div class="skeleton-bullet"></div>
+                      <div class="skeleton-bullet"></div>
+                      <div class="skeleton-bullet"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Chapter-wise Summary Card -->
+                <div class="card summary-section-card">
+                  <div class="section-card-header">
+                    <i data-lucide="list-collapse" class="text-purple-400"></i>
+                    <h3>Chapter-by-Chapter Breakdown</h3>
+                  </div>
+                  <div class="section-card-body" id="chapters-summary-content">
+                    <div class="skeleton-loader">
+                      <div class="skeleton-line w-full"></div>
+                      <div class="skeleton-line w-5/6"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CHAT TAB (Study Assistant) -->
+            <div class="tab-pane" id="tab-chat">
+              <div class="chat-container">
+                <div class="chat-messages" id="chat-messages">
+                  <!-- Dynamically populated with chat history -->
+                  <div class="message system-message">
+                    <div class="message-bubble">
+                      <p>Welcome to your AI Study Assistant! I have analyzed the document. Ask me any questions, such as:</p>
+                      <div class="quick-prompts-grid">
+                        <button class="quick-prompt-btn">Explain the core methodology.</button>
+                        <button class="quick-prompt-btn">What are the main conclusions?</button>
+                        <button class="quick-prompt-btn">Summarize the first 3 pages.</button>
+                        <button class="quick-prompt-btn">Are there any limitations discussed?</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Chat Input area -->
+                <form class="chat-input-form" id="chat-form">
+                  <div class="chat-input-wrapper">
+                    <textarea id="chat-message-input" placeholder="Ask a question about the PDF..." rows="1" maxlength="1500"></textarea>
+                    <button class="btn btn-icon primary" type="submit" id="btn-send-message" disabled>
+                      <i data-lucide="send"></i>
+                    </button>
+                  </div>
+                  <div class="chat-input-meta">
+                    <span id="char-counter">0 / 1500</span>
+                    <span class="text-xs text-secondary italic">Uses current document text context</span>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- EXPORT TAB -->
+            <div class="tab-pane" id="tab-export">
+              <div class="export-options-grid">
+                <div class="card export-card">
+                  <div class="export-icon">
+                    <i data-lucide="file-code" class="text-indigo-400"></i>
+                  </div>
+                  <h3>Download Markdown (.md)</h3>
+                  <p class="text-secondary text-sm">Perfect for Obsidian, Notion, or Github. Retains all headers, bullet points, and raw formatting.</p>
+                  <button class="btn primary mt-auto" id="btn-export-markdown">
+                    <i data-lucide="download"></i>
+                    <span>Download Markdown</span>
+                  </button>
+                </div>
+
+                <div class="card export-card">
+                  <div class="export-icon">
+                    <i data-lucide="file-word" class="text-blue-400"></i>
+                  </div>
+                  <h3>Download MS Word (.doc)</h3>
+                  <p class="text-secondary text-sm">Generates a standard styled Word document format compatible with Microsoft Word and Google Docs.</p>
+                  <button class="btn primary mt-auto" id="btn-export-word">
+                    <i data-lucide="download"></i>
+                    <span>Download Word Doc</span>
+                  </button>
+                </div>
+
+                <div class="card export-card">
+                  <div class="export-icon">
+                    <i data-lucide="file-down" class="text-violet-400"></i>
+                  </div>
+                  <h3>Export PDF Summary</h3>
+                  <p class="text-secondary text-sm">Generates a beautiful print-ready document of the summary, key points, and chapter breakdown.</p>
+                  <button class="btn primary mt-auto" id="btn-export-pdf">
+                    <i data-lucide="printer"></i>
+                    <span>Print/Save PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FULLSCREEN LOADING OVERLAY -->
+  <div class="loading-overlay hidden" id="processing-overlay">
+    <div class="loading-container">
+      <div class="loading-spinner-wrapper">
+        <div class="spinner"></div>
+        <i data-lucide="brain-circuit" class="inner-icon"></i>
+      </div>
+      <h2 id="processing-status-title">Processing Document</h2>
+      <p id="processing-status-desc" class="text-secondary">Extracting text layout and reading pages...</p>
+      
+      <div class="progress-bar-container">
+        <div class="progress-bar-fill" id="processing-progress-fill" style="width: 0%"></div>
+      </div>
+      <span class="progress-percent" id="processing-progress-text">0%</span>
+    </div>
+  </div>
+
+  <!-- API KEY SETTINGS MODAL -->
+  <div class="modal-backdrop hidden" id="api-modal">
+    <div class="modal card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i data-lucide="key-round" class="text-primary"></i>
+          <h3>Gemini API settings</h3>
+        </div>
+        <button class="btn btn-icon secondary modal-close" id="btn-close-modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="text-secondary text-sm mb-4">
+          Configure or update your Gemini API key. Without a key, the application runs in <strong>Demo Mode</strong>, which simulates responses and uses standard offline summaries.
+        </p>
+        
+        <div class="form-group">
+          <label for="modal-api-key-input">Gemini API Key</label>
+          <div class="input-wrapper">
+            <input type="password" id="modal-api-key-input" placeholder="AIzaSy...">
+            <button class="btn btn-icon input-action-btn" id="modal-toggle-key-visibility" type="button">
+              <i data-lucide="eye" class="modal-icon-eye"></i>
+              <i data-lucide="eye-off" class="modal-icon-eye-off hidden"></i>
+            </button>
+          </div>
+        </div>
+        
+        <div class="api-help-links mt-2">
+          <a href="https://aistudio.google.com/" target="_blank" class="text-link text-xs flex items-center gap-1">
+            Get your free API Key in Google AI Studio <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn secondary" id="btn-modal-clear-key">Clear Key</button>
+        <button class="btn primary" id="btn-modal-save-key">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- App JS Scripts -->
+  <script type="module" src="js/pdf-processor.js"></script>
+  <script type="module" src="js/gemini-api.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
